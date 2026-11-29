@@ -10,7 +10,10 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
 cp "$(swift build -c release --show-bin-path)/PasspopApp" "$app/Contents/MacOS/Passpop"
 
-cat > "$app/Contents/Info.plist" <<'EOF'
+version="$(sed -n 's/.*static let version = "\(.*\)"/\1/p' Sources/passpop/CLI.swift)"
+[ -n "$version" ] || { echo "FAIL: no version found in Sources/passpop/CLI.swift"; exit 1; }
+
+cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -19,7 +22,7 @@ cat > "$app/Contents/Info.plist" <<'EOF'
   <key>CFBundleIdentifier</key><string>io.github.vertrillion.passpop</string>
   <key>CFBundleName</key><string>Passpop</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>2.0.0</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict>

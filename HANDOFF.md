@@ -14,7 +14,7 @@ Daily use must need no typing: `passpop get <name>` and nothing more, unless it 
 
 ## Current state
 
-All work is committed on branch `swift-rewrite`. It is not merged into `main` and not pushed.
+All work is on `main` and tagged `v2.0.0`. The owner pushes both with `git push origin main v2.0.0`: a policy on this Mac blocks the assistant from pushing `main`. Check `git status -sb` to see whether that push has happened.
 
 - **One Swift package, no dependencies, three targets:**
   - `PasspopCore`: vault model, file format v2, device and recovery slots, safe writes, clipboard, password generator, CSV import and export, audit.
@@ -22,8 +22,8 @@ All work is committed on branch `swift-rewrite`. It is not merged into `main` an
   - `PasspopApp`, the SwiftUI app: unlock, services with account counts, search, add, change password, delete, copy, reveal, auto-lock, and a Settings window with the Touch ID switch.
 - **Verified in the sandbox:** 25 tests pass and all three targets compile without warnings (`scripts/sandbox-test.sh`). The CLI's error paths behave.
 - **Verified by the owner on this Mac, 2026-11-29:** the M0 spike in both modes; `swift build` in debug and release; `scripts/e2e.sh`, including `import`, `audit` and `export` (`OK: end-to-end passed`); `init`, `add`, `get` and `rm` on the real vault; `scripts/make-app.sh`. The owner reported that the Touch ID prompt, the 30-second clipboard clear, the app, and the Touch ID switch in Settings (off and on) work as they should. The real vault was made by the debug binary and now opens from the installed release binary, so the device slot does not depend on the binary.
-- **Not verified:** `swift test` under SwiftPM (the tests have only run through `scripts/sandbox-test.sh`), and `import` with a real export file (the tests and `e2e.sh` use hand-written ones).
-- This Mac holds a real vault in `~/.passpop/`, empty since the owner deleted the trial entry. The owner switched Touch ID off and on while testing; the assistant does not know which mode it was left in. FileVault is on. The CLI is installed at `~/.local/bin/passpop`.
+- **Not verified:** `swift test` under SwiftPM (the tests have only run through `scripts/sandbox-test.sh`); `scripts/install.sh`, which runs it; the version line that `scripts/make-app.sh` now reads from the CLI source; and `import` with a real export file (the tests and `e2e.sh` use hand-written ones).
+- This Mac holds a real vault in `~/.passpop/`, empty since the owner deleted the trial entry, with Touch ID on. FileVault is on. The CLI installed at `~/.local/bin/passpop` was built before the `v2.0.0` tag and still reports `2.0.0-dev`.
 - Go v1 and the release pipeline are deleted. The last Go commit is `78a40c0`.
 - Toolchains on this Mac: Swift 6.3.2, Xcode.app, macOS 26.6, Apple Silicon.
 
@@ -73,16 +73,19 @@ Out of scope by design: sync, cloud, sharing, browser autofill, online breach ch
 
 ## Open v1 findings
 
-IDs are stable; the fixed ones are named in the session log. Two remain.
+IDs are stable; the fixed ones are named in the session log. One remains.
 
 - **S7** secrets are held as strings that cannot be zeroed. Still true in Swift. Accepted under the premise.
-- **B4** the version is hard-coded, in `Sources/passpop/CLI.swift` and `scripts/make-app.sh`. Settle it with the release decision.
+
+## Releasing
+
+No binary is published. A release is a git tag; users build from source with `scripts/install.sh`.
+
+To release: change `version` in `Sources/passpop/CLI.swift` (the only place it is written), commit, tag `vX.Y.Z`. The owner pushes `main` and the tag.
 
 ## Open decisions
 
-- **How to release** (follows D5). Today the owner builds from source and installs with `install`. The assistant recommends keeping that and publishing no binary: a downloaded binary would need a paid Developer ID and notarization to pass Gatekeeper, and building from source fits the premise. Mark the state with a `v2.0.0` tag and set the version string (B4). The owner has not answered.
-- **The v1.0.0 release on GitHub** still offers the Go binaries, with the plaintext key in `~/.zshrc`. The assistant recommends deleting it or marking it as superseded. The owner has not answered.
-- **Merge and push.** `swift-rewrite` waits for the owner to merge it into `main` and to push.
+None.
 
 ## Roadmap
 
@@ -91,7 +94,7 @@ IDs are stable; the fixed ones are named in the session log. Two remain.
 - **M2. CLI.** Done. The owner's on-device check passed and the Go code is deleted.
 - **M3. Entry model.** Service and account grouping, search (app) and password history are in. Add `url` or `notes` only if the owner asks.
 - **M4. GUI.** Done. The owner used the app and its Settings window and reported both work.
-- **M5. Keeping data safe.** Done in the CLI: `import`, `audit`, `export`, checked on the device by `scripts/e2e.sh`. Left: the release decision.
+- **M5. Keeping data safe.** Done in the CLI: `import`, `audit`, `export`, checked on the device by `scripts/e2e.sh`. Released as tag `v2.0.0`.
 - **Later, owner's call.** Import and audit in the app, TOTP codes (puts the second factor beside the password), menu bar quick access.
 
 ## In progress
@@ -102,16 +105,15 @@ Nothing. The next steps are the owner's.
 
 Outside the Claude Code sandbox.
 
-1. `swift test`. Expect 25 passing tests.
-2. Merge when satisfied: `git checkout main`, then `git merge --ff-only swift-rewrite`. Push when wanted.
-3. Decide how to release (see "Open decisions").
-4. After any rebuild, reinstall: `swift build -c release`, then `install -m 755 .build/release/passpop ~/.local/bin/passpop`.
+1. `git push origin main v2.0.0`.
+2. `./scripts/install.sh`, once. It runs `swift test` (expect 25 passing tests), builds the release binary and installs it. Expect `Installed passpop 2.0.0 at ...`. If `swift test` fails, the fix goes out as `v2.0.1`.
+3. Run the same script after every change to the source.
 
 ## Known limits
 
 - The CLI's clipboard helper dies with its terminal window; closing the window within 30 seconds skips the clear.
 - The message after a cancelled Touch ID prompt suggests `passpop recover`. Its wording has not been seen on a real prompt. The app's Settings window shows the same message when the owner cancels the prompt there.
-- Reinstall with `install`, as above. A plain `cp` over the installed binary can leave macOS with a stale code signature for that file, and the next run is killed.
+- Install with `scripts/install.sh`, which uses `install`. A plain `cp` over the installed binary can leave macOS with a stale code signature for that file, and the next run is killed.
 - `import` drops notes, URLs and one-time-code secrets, and keeps subdomains apart (`accounts.example.com` and `mail.example.com` are two services).
 - `audit` treats "weak" as "short". It has no list of common passwords.
 - The app has no import, audit or export.
@@ -128,12 +130,14 @@ Outside the Claude Code sandbox.
 - 2026-11-29: Go v1 deleted after `scripts/e2e.sh` passed on the owner's Mac, as M2 planned.
 - 2026-11-29: The owner left the order of M5 to the assistant. Order taken: import (an empty vault is of no use), audit (needs data), export.
 - 2026-11-29: The owner will not import or export real data for now. The commands stay; nothing more is built on them until the owner asks.
-- 2026-11-29: The owner said to commit everything. The assistant committed on a new branch, `swift-rewrite`, not on `main`; that choice is the assistant's.
+- 2026-11-29: The owner said to commit everything. The assistant committed on a new branch, `swift-rewrite`; the owner then had it merged into `main`.
+- 2026-11-29: Release by git tag only, no published binary. Reason: a downloaded binary needs a paid Developer ID and notarization to pass Gatekeeper, and building from source fits the premise.
+- 2026-11-29: The owner had the GitHub release `v1.0.0` deleted: it offered the Go binaries, which keep the key in plaintext. The git tag `v1.0.0` stays as a marker of the Go source.
 - 2026-11-29: These notes are in English to match the README. Assistant's choice; switch if the owner prefers Thai.
 
 ## Session log
 
-- 2026-11-29, session 1: Reviewed the Go v1 code and reproduced its main flaws. Owner answered D1 to D6 and ran the on-device checks. Built the Swift package (`5448fcc`), which fixes v1 findings S1 to S6, R1 to R7, B5 and B6; the same commit fixes a `.gitignore` line that hid `Sources/passpop/`. Deleted the release pipeline (`19fe2cd`) and Go v1 (`bdec0cd`). Added the Touch ID switch in the app's Settings (`5f5d3bf`) and `import`, `audit`, `export` (`614c1dc`). The owner then checked both on the device; all passed.
+- 2026-11-29, session 1: Reviewed the Go v1 code and reproduced its main flaws. Owner answered D1 to D6 and ran the on-device checks. Built the Swift package (`5448fcc`), which fixes v1 findings S1 to S6, R1 to R7, B5 and B6; the same commit fixes a `.gitignore` line that hid `Sources/passpop/`. Deleted the release pipeline (`19fe2cd`) and Go v1 (`bdec0cd`). Added the Touch ID switch in the app's Settings (`5f5d3bf`) and `import`, `audit`, `export` (`614c1dc`). The owner then checked both on the device; all passed. Merged into `main` and tagged `v2.0.0` (which fixes B4: the version is written in one place); the push is the owner's. GitHub release `v1.0.0` deleted.
 
 ## Updating this file
 

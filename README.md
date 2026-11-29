@@ -19,9 +19,10 @@ A password manager that stays on one Mac: a command-line tool and a small app ov
 ```bash
 git clone https://github.com/VerTrillion/passpop.git
 cd passpop
-swift build -c release
-install -m 755 .build/release/passpop ~/.local/bin/passpop   # or any directory on your PATH
+./scripts/install.sh    # tests, builds, installs to ~/.local/bin; pass another directory on your PATH to change it
 ```
+
+There is no binary to download. You build what you run; run `./scripts/install.sh` again after `git pull` to update.
 
 The app is optional:
 

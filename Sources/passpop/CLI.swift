@@ -3,7 +3,8 @@ import PasspopCore
 
 @main
 enum CLI {
-    static let version = "2.0.0-dev"
+    /// The one place the version is written; `scripts/make-app.sh` reads it from this line.
+    static let version = "2.0.0"
 
     static let usage = """
         usage: passpop <command>
