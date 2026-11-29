@@ -1,0 +1,30 @@
+#!/bin/bash
+# Wraps the app binary in build/Passpop.app, so it can sit in the Dock.
+# Run it outside the Claude Code sandbox.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+swift build -c release --product PasspopApp
+app=build/Passpop.app
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS"
+cp "$(swift build -c release --show-bin-path)/PasspopApp" "$app/Contents/MacOS/Passpop"
+
+cat > "$app/Contents/Info.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key><string>Passpop</string>
+  <key>CFBundleIdentifier</key><string>io.github.vertrillion.passpop</string>
+  <key>CFBundleName</key><string>Passpop</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>2.0.0</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+EOF
+
+codesign --force --sign - "$app"
+echo "Built $app. Open it with: open $app"
