@@ -138,7 +138,7 @@ enum CLI {
                 throw PasspopError.io("cannot read \(names[0]) as UTF-8 text.")
             }
             let result = try store.update(key: try store.unlock()) { try $0.importCSV(text) }
-            print("Imported \(result.added) accounts.")
+            print("Imported \(result.added) \(result.added == 1 ? "account" : "accounts").")
             if !result.skipped.isEmpty {
                 print("Skipped \(result.skipped.count) already in the vault; their passwords are unchanged:")
                 for label in result.skipped { print("  \(label)") }
