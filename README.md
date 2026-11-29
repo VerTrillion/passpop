@@ -1,51 +1,81 @@
 # Passpop
 
-**Passpop** is a lightweight, secure CLI password manager for macOS and Linux.
+A password manager that stays on one Mac: a command-line tool and a small app over one encrypted vault file. No network, no account, no third-party code.
 
-## ✨ Features
+## How it works
 
-- 🔐 Store credentials in encrypted YAML files
-- 🧪 AES-GCM 256 encryption with secure key
-- 🧑‍💻 Easy CLI usage:
-  - `passpop init [-s]` — Initialize with or without master password
-  - `passpop add -k <key> -p <password>` — Add or update a password
-  - `passpop get <key>` — Decrypt and copy password to clipboard
-  - `passpop ls` — List all stored keys
-  - `passpop rm <key>` — Delete a stored credential
-- 🔏 Secure config storage (`~/.passpop/config.yml`)
-- 🔄 Auto-export encryption key to `.zshrc` or derive from password
-- 💻 Works on macOS and Linux
+- Every password lives in one file, `~/.passpop/vault`, encrypted whole with AES-256-GCM. Without the key the file shows nothing, not even names.
+- The key is wrapped by a key inside this Mac's Secure Enclave. A copy of the vault file is useless on any other machine.
+- Each command asks for Touch ID, so nothing reads the vault unnoticed. You type no master password.
+- `passpop init` shows a recovery key once. It opens the vault on a new or wiped Mac.
 
-## 🚀 Installation
+## Requirements
 
-Download pre-built binaries from the [GitHub Releases](https://github.com/VerTrillion/passpop/releases) page.
+- macOS 14 or later, on a Mac with a Secure Enclave (Apple silicon, or Intel with a T2 chip)
+- Swift 6 to build (Xcode 16 or later)
 
-Or build from source:
+## Install
 
 ```bash
 git clone https://github.com/VerTrillion/passpop.git
 cd passpop
-go build -o passpop main.go
+swift build -c release
+install -m 755 .build/release/passpop ~/.local/bin/passpop   # or any directory on your PATH
 ```
 
-## 🔧 Usage
+The app is optional:
 
 ```bash
-passpop init -s                     # Secure mode with master password
-passpop add -k gmail -p secret     # Encrypt and save password
-passpop get gmail                  # Decrypt and copy to clipboard
-passpop ls                         # List all keys
-passpop rm gmail                   # Remove a key
+./scripts/make-app.sh
+open build/Passpop.app
 ```
 
-## 🔐 Security Considerations
+## Use
 
-- Credentials are encrypted using AES-GCM 256-bit
-- Encryption key is stored in environment variable (`$PASSPOP_KEY`)
-- Optionally protect access with a master password
-- Files use strict permissions (`chmod 600`)
-- Keep your `.zshrc` and machine secure
+```bash
+passpop init                          # create the vault; write the recovery key down
+passpop add github me@example.com     # asks for the password, hidden
+passpop add aws root --generate       # makes a 20-character password and copies it
+passpop get github                    # the password is on the clipboard for 30 seconds
+passpop get github work@example.com   # name the account when a service has several
+passpop ls                            # services and their accounts
+passpop edit github                   # change the password
+passpop get github --previous         # the password before the last change
+passpop rm github
+```
 
-## 📄 License
+More:
+
+- `--generate=32` sets the length.
+- `get --print` writes the password to the terminal instead of the clipboard.
+- `passpop touchid off` stops the Touch ID prompt; `passpop touchid on` brings it back. With it off, any program running as you can read the vault.
+
+The app shows each service with its number of accounts and can add, change, copy, reveal and delete. It unlocks once per session and locks on sleep, screen lock, or two minutes in the background.
+
+## Backup and recovery
+
+- Back up `~/.passpop/vault` any way you like. The file is encrypted, so Time Machine or a USB stick is fine.
+- Keep the recovery key on paper, away from the Mac.
+- On a new or wiped Mac: put the vault file back in `~/.passpop/`, then run `passpop recover` and type the recovery key.
+- A dead Mac and a lost recovery key together lose every password.
+
+## What it protects against
+
+- A copied vault file, from a backup, a stolen disk or a program that grabs files: useless without this Mac's Secure Enclave or the recovery key.
+- Programs running as you that try to read the vault quietly: with Touch ID on, every read shows a system prompt.
+
+It does not protect against a program that runs as you at the moment you unlock, or a person who holds the unlocked Mac and can pass Touch ID or type the login password. Keep FileVault on, so a stolen, locked Mac gives nothing.
+
+## Development
+
+```bash
+swift build
+swift test
+./scripts/e2e.sh    # the CLI against the real Secure Enclave, in a throwaway directory
+```
+
+`HANDOFF.md` holds the design, the decisions and the roadmap.
+
+## License
 
 MIT © Nuttapong Sudjai
