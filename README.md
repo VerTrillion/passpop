@@ -42,9 +42,14 @@ passpop ls                            # services and their accounts
 passpop edit github                   # change the password
 passpop get github --previous         # the password before the last change
 passpop rm github
+passpop import logins.csv             # logins exported by a browser or another manager
+passpop audit                         # reused and short passwords, by account name
+passpop export > logins.csv           # every login as plain CSV, to move elsewhere
 ```
 
 More:
+
+- `import` reads the CSV that Chrome, Safari, Firefox, Bitwarden and 1Password export. It groups accounts by site and takes the user name and the password; notes and one-time-code secrets are left out. It never changes an account already in the vault. Delete the CSV afterwards: it holds every password in plain text.
 
 - `--generate=32` sets the length.
 - `get --print` writes the password to the terminal instead of the clipboard.

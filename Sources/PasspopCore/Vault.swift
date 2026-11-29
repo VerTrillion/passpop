@@ -14,6 +14,8 @@ public struct Entry: Codable, Identifiable, Equatable, Sendable {
 /// The decrypted contents of the vault file.
 public struct Vault: Codable, Equatable, Sendable {
     static let keptPreviousPasswords = 5
+    /// `audit` reports passwords with fewer characters than this.
+    public static let shortPassword = 12
 
     public var entries: [Entry] = []
 
@@ -81,7 +83,27 @@ public struct Vault: Codable, Equatable, Sendable {
         entries.removeAll { $0.id == id }
     }
 
+    /// Passwords worth changing. Accounts are named as "service / account"; no password leaves the vault.
+    public var audit: Audit {
+        let sorted = grouped.flatMap(\.entries)
+        func label(_ entry: Entry) -> String { "\(entry.service) / \(entry.account)" }
+        return Audit(
+            reused: Dictionary(grouping: sorted, by: \.password).values
+                .filter { $0.count > 1 }
+                .map { $0.map(label) }
+                .sorted { $0[0] < $1[0] },
+            // shortcut: weak means short only, add a common-password list if short ones prove not to be the problem.
+            short: sorted.filter { $0.password.count < Self.shortPassword }.map(label))
+    }
+
     private func same(_ a: String, _ b: String) -> Bool {
         a.lowercased() == b.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
+}
+
+public struct Audit: Equatable, Sendable {
+    /// Groups of accounts that share one password.
+    public var reused: [[String]]
+    /// Accounts whose password is shorter than `Vault.shortPassword` characters.
+    public var short: [String]
 }

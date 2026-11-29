@@ -17,6 +17,9 @@ enum CLI {
           rm <service> [account]                     delete an account
           touchid on|off                             ask for Touch ID on every command, or never
           recover [--no-touch-id]                    open the vault with the recovery key on a new or wiped Mac
+          import <file.csv>                          add the logins exported by a browser or another manager
+          audit                                      list reused and short passwords
+          export                                     write every login as plain CSV, to move elsewhere
 
         The account is needed only when a service has more than one.
         """
@@ -127,6 +130,46 @@ enum CLI {
             let key = try store.unlock(recoveryKey: try RecoveryKey(parsing: typed))
             try store.replaceDeviceSlot(key: key, touchID: !flags.contains("--no-touch-id"))
             print("This Mac can open the vault again.")
+
+        case "import":
+            try check(names, count: 1...1, flags, allowed: [])
+            // Read before unlocking, so a wrong path fails without a Touch ID prompt.
+            guard let text = try? String(contentsOfFile: names[0], encoding: .utf8) else {
+                throw PasspopError.io("cannot read \(names[0]) as UTF-8 text.")
+            }
+            let result = try store.update(key: try store.unlock()) { try $0.importCSV(text) }
+            print("Imported \(result.added) accounts.")
+            if !result.skipped.isEmpty {
+                print("Skipped \(result.skipped.count) already in the vault; their passwords are unchanged:")
+                for label in result.skipped { print("  \(label)") }
+            }
+            if result.unusable > 0 { print("Skipped \(result.unusable) rows without a password or a site.") }
+            print("Delete \(names[0]) now: it holds every password in plain text.")
+
+        case "audit":
+            try check(names, count: 0...0, flags, allowed: [])
+            let vault = try store.read(key: try store.unlock())
+            let audit = vault.audit
+            if audit.reused.isEmpty && audit.short.isEmpty {
+                print("No reused or short passwords in \(vault.entries.count) accounts.")
+            }
+            if !audit.reused.isEmpty {
+                print("Same password on more than one account:")
+                for group in audit.reused { print("  " + group.joined(separator: ", ")) }
+            }
+            if !audit.short.isEmpty {
+                print("Shorter than \(Vault.shortPassword) characters:")
+                for label in audit.short { print("  \(label)") }
+            }
+
+        case "export":
+            try check(names, count: 0...0, flags, allowed: [])
+            // A full dump must not end up in the terminal's scrollback.
+            guard isatty(STDOUT_FILENO) == 0 else {
+                throw PasspopError.invalid(
+                    "export writes every password in plain text. Send it to a file: passpop export > logins.csv")
+            }
+            print(try store.read(key: try store.unlock()).csv, terminator: "")
 
         case "__clear-clipboard":  // the helper that `copy` leaves behind
             sleep(UInt32(SecretClipboard.clearAfter))

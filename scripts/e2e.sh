@@ -35,6 +35,16 @@ expect "$("$passpop" get github --print)" pw4
 echo "$recovery_key" | "$passpop" recover --no-touch-id
 expect "$("$passpop" get github --print)" pw4
 
+# Import adds a login whose password is already in use, so audit reports the pair.
+printf 'name,url,username,password\nExample,https://www.example.com/login,me,pw4\n' > "$PASSPOP_DIR/logins.csv"
+"$passpop" import "$PASSPOP_DIR/logins.csv"
+expect "$("$passpop" get example.com --print)" pw4
+case "$("$passpop" audit)" in
+  *"example.com / me, github / me@example.com"*) ;;
+  *) echo "FAIL: audit missed the reused password"; exit 1 ;;
+esac
+expect "$("$passpop" export | wc -l | tr -d ' ')" 4
+
 if grep -q -e github -e pw4 "$PASSPOP_DIR/vault"; then
   echo "FAIL: the vault file shows names or passwords"
   exit 1

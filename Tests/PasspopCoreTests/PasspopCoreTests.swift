@@ -213,6 +213,74 @@ func permissions(_ url: URL) throws -> Int {
     }
 }
 
+@Suite struct TransferTests {
+    @Test func csvFieldsMayHoldCommasQuotesAndLineBreaks() {
+        #expect(CSV.parse("a,\"b,\"\"c\"\"\nd\",e\r\n\nf,\n") == [["a", "b,\"c\"\nd", "e"], ["f", ""]])
+        #expect(CSV.parse("a,b") == [["a", "b"]])
+        #expect(CSV.parse("").isEmpty)
+    }
+
+    @Test func importGroupsAccountsBySite() throws {
+        var vault = Vault()
+        try vault.add(service: "github.com", account: "old", password: "kept")
+        // Chrome's columns; Safari titles look like the fourth row's.
+        let result = try vault.importCSV(
+            """
+            name,url,username,password,note
+            GitHub,https://www.github.com/login,me,"p,1",
+            GitHub work,https://github.com/session,work,p2,
+            github.com,https://github.com/,OLD,other,
+            router (admin),,,p3,
+            nopassword,https://example.com,me,,
+            """)
+
+        #expect(result == ImportResult(added: 3, skipped: ["github.com / OLD"], unusable: 1))
+        #expect(vault.grouped.map(\.service) == ["github.com", "router (admin)"])
+        #expect(try vault.find(service: "github.com", account: "me").password == "p,1")
+        #expect(try vault.find(service: "github.com", account: "old").password == "kept")
+        #expect(try vault.find(service: "router (admin)").account == Vault.noUsername)
+    }
+
+    @Test func importFindsColumnsByHeader() throws {
+        var bitwarden = Vault()
+        _ = try bitwarden.importCSV(
+            "\u{FEFF}folder,name,login_uri,login_username,login_password\n"
+                + ",Mail,,me, p w \n,Shop,\"https://shop.example.com,https://pay.example.com\",me,p\n")
+        #expect(try bitwarden.find(service: "Mail", account: "me").password == " p w ")
+        #expect(try bitwarden.find(service: "shop.example.com").password == "p")
+
+        var firefox = Vault()
+        _ = try firefox.importCSV("url,username,password\nhttps://accounts.example.com,me,p\n")
+        #expect(try firefox.find(service: "accounts.example.com").password == "p")
+
+        var vault = Vault()
+        #expect(throws: PasspopError.self) { try vault.importCSV("site,secret\nexample.com,p\n") }
+        #expect(throws: PasspopError.self) { try vault.importCSV("") }
+    }
+
+    @Test func exportReadsBackAsTheSameAccounts() throws {
+        var vault = Vault()
+        try vault.add(service: "My \"bank\", local", account: "me", password: "a\"b,c")
+        try vault.add(service: "github", account: "me", password: "p2")
+
+        var copy = Vault()
+        #expect(try copy.importCSV(vault.csv).added == 2)
+        #expect(copy.grouped.flatMap(\.entries).map(\.password) == vault.grouped.flatMap(\.entries).map(\.password))
+        #expect(try copy.find(service: "My \"bank\", local").password == "a\"b,c")
+    }
+
+    @Test func auditFindsReusedAndShortPasswords() throws {
+        var vault = Vault()
+        try vault.add(service: "github", account: "me", password: "same-long-password")
+        try vault.add(service: "aws", account: "root", password: "same-long-password")
+        try vault.add(service: "mail", account: "me", password: "short")
+        try vault.add(service: "bank", account: "me", password: "unique-long-password")
+
+        #expect(vault.audit == Audit(reused: [["aws / root", "github / me"]], short: ["mail / me"]))
+        #expect(Vault().audit == Audit(reused: [], short: []))
+    }
+}
+
 @Suite struct KeyTests {
     @Test func recoveryKeyFormatsAndParses() throws {
         let key = RecoveryKey()
