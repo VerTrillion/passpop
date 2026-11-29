@@ -48,7 +48,7 @@ More:
 
 - `--generate=32` sets the length.
 - `get --print` writes the password to the terminal instead of the clipboard.
-- `passpop touchid off` stops the Touch ID prompt; `passpop touchid on` brings it back. With it off, any program running as you can read the vault.
+- `passpop touchid off` stops the Touch ID prompt; `passpop touchid on` brings it back. The app has the same switch in Settings. With it off, any program running as you can read the vault.
 
 The app shows each service with its number of accounts and can add, change, copy, reveal and delete. It unlocks once per session and locks on sleep, screen lock, or two minutes in the background.
 

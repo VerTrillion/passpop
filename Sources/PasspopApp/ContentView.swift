@@ -127,6 +127,10 @@ struct VaultView: View {
                 Button("Lock", systemImage: "lock") { model.lock() }
                     .help("Lock the vault")
             }
+            ToolbarItem {
+                SettingsLink { Label("Settings", systemImage: "gearshape") }
+                    .help("Settings")
+            }
         }
         .sheet(isPresented: $adding) {
             AddSheet(selection: $selection, service: selection ?? "")
@@ -250,6 +254,46 @@ struct EditSheet: View {
                 .disabled(password.isEmpty)
             }
         }
+    }
+}
+
+/// The Settings window (Cmd-comma). It works locked or unlocked, because changing the mode unlocks by itself.
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var changing = false
+    @State private var error: String?
+
+    var body: some View {
+        Form {
+            Toggle(
+                "Ask for Touch ID to unlock",
+                isOn: Binding(
+                    get: { model.usesTouchID },
+                    set: { on in
+                        changing = true
+                        Task {
+                            do {
+                                try await model.setTouchID(on)
+                                error = nil
+                            } catch {
+                                self.error = error.localizedDescription
+                            }
+                            changing = false
+                        }
+                    })
+            )
+            .disabled(!model.hasVault || changing)
+            Text(
+                "When off, any program running as you can read the vault without a prompt. "
+                    + "A copied vault file stays useless on another Mac either way. "
+                    + "The setting also applies to the passpop command."
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            if let error { Text(error).foregroundStyle(.red) }
+        }
+        .formStyle(.grouped)
+        .frame(width: 440)
     }
 }
 

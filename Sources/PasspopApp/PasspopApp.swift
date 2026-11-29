@@ -14,6 +14,10 @@ struct PasspopApp: App {
                 .environment(model)
                 .frame(minWidth: 620, minHeight: 380)
         }
+        Settings {
+            SettingsView()
+                .environment(model)
+        }
     }
 }
 
@@ -31,6 +35,8 @@ final class AppModel {
     /// nil while locked.
     private(set) var vault: Vault?
     private(set) var hasVault: Bool
+    /// Whether unlocking asks for Touch ID. Read from the vault file, so it follows `passpop touchid on|off`.
+    private(set) var usesTouchID = true
     /// Errors and notices, shown at the bottom of the window.
     var message: String?
 
@@ -40,6 +46,7 @@ final class AppModel {
 
     init() {
         hasVault = store.exists
+        usesTouchID = (try? store.usesTouchID) ?? true
     }
 
     func unlock() async {
@@ -67,6 +74,7 @@ final class AppModel {
     /// Picks up what the CLI changed while the app was in the background.
     func reload() {
         hasVault = store.exists
+        usesTouchID = (try? store.usesTouchID) ?? true
         guard let key else { return }
         do {
             vault = try store.read(key: key)
@@ -80,6 +88,15 @@ final class AppModel {
         try store.update(key: key, body)
         vault = try store.read(key: key)
         message = nil
+    }
+
+    /// Makes a new device slot. It unlocks first, as the CLI does, so turning Touch ID off takes one last touch.
+    func setTouchID(_ on: Bool) async throws {
+        let store = store
+        try await Task.detached {
+            try store.replaceDeviceSlot(key: try store.unlock(), touchID: on)
+        }.value
+        usesTouchID = on
     }
 
     func copy(_ secret: String) {
