@@ -2,7 +2,7 @@
 
 State of the project between sessions. Read it before planning or changing anything. Update it before the session ends (rules at the bottom).
 
-Last updated: 2026-11-29 (session 1)
+Last updated: 2026-12-01 (session 2)
 
 ## Premise
 
@@ -21,11 +21,11 @@ All work is on `main` and tagged `v2.0.0`. The owner pushes both with `git push 
   - `passpop`, the CLI: `init`, `add`, `get`, `ls`, `edit`, `rm`, `touchid on|off`, `recover`, `import`, `audit`, `export`.
   - `PasspopApp`, the SwiftUI app: unlock, services with account counts, search, add, change password, delete, copy, reveal, auto-lock, and a Settings window with the Touch ID switch.
 - **Verified in the sandbox:** 25 tests pass and all three targets compile without warnings (`scripts/sandbox-test.sh`). The CLI's error paths behave.
-- **Verified by the owner on this Mac, 2026-11-29:** the M0 spike in both modes; `swift build` in debug and release; `scripts/e2e.sh`, including `import`, `audit` and `export` (`OK: end-to-end passed`); `init`, `add`, `get` and `rm` on the real vault; `scripts/make-app.sh`. The owner reported that the Touch ID prompt, the 30-second clipboard clear, the app, and the Touch ID switch in Settings (off and on) work as they should. The real vault was made by the debug binary and now opens from the installed release binary, so the device slot does not depend on the binary.
-- **Not verified:** `swift test` under SwiftPM (the tests have only run through `scripts/sandbox-test.sh`); `scripts/install.sh`, which runs it; the version line that `scripts/make-app.sh` now reads from the CLI source; and `import` with a real export file (the tests and `e2e.sh` use hand-written ones).
-- This Mac holds a real vault in `~/.passpop/`, empty since the owner deleted the trial entry, with Touch ID on. FileVault is on. The CLI installed at `~/.local/bin/passpop` was built before the `v2.0.0` tag and still reports `2.0.0-dev`.
+- **Verified by the owner on this Mac, 2026-11-29:** the M0 spike in both modes; `swift build` in debug and release; `scripts/e2e.sh`, including `import`, `audit` and `export` (`OK: end-to-end passed`); `init`, `add`, `get` and `rm` on the real vault; `scripts/make-app.sh`. On 2026-12-01: `scripts/install.sh`, so `swift test` under SwiftPM (25 tests pass) and the release install. The owner reported that the Touch ID prompt, the 30-second clipboard clear, the app, and the Touch ID switch in Settings (off and on) work as they should. The real vault was made by the debug binary and now opens from the installed release binary, so the device slot does not depend on the binary.
+- **Not verified:** the version line that `scripts/make-app.sh` now reads from the CLI source; and `import` with a real export file (the tests and `e2e.sh` use hand-written ones).
+- This Mac holds a real vault in `~/.passpop/`, empty since the owner deleted the trial entry, with Touch ID on. FileVault is on. The CLI installed at `~/.local/bin/passpop` is the `v2.0.0` release build.
 - Go v1 and the release pipeline are deleted. The last Go commit is `78a40c0`.
-- Toolchains on this Mac: Swift 6.3.2, Xcode.app, macOS 26.6, Apple Silicon.
+- Toolchains on this Mac: Swift 6.3.2, Xcode.app, macOS 26.6, Apple Silicon. `xcode-select` points to Xcode.app; under the Command Line Tools `swift test` fails with `no such module 'Testing'`.
 
 ## Design
 
@@ -106,8 +106,7 @@ Nothing. The next steps are the owner's.
 Outside the Claude Code sandbox.
 
 1. `git push origin main v2.0.0`.
-2. `./scripts/install.sh`, once. It runs `swift test` (expect 25 passing tests), builds the release binary and installs it. Expect `Installed passpop 2.0.0 at ...`. If `swift test` fails, the fix goes out as `v2.0.1`.
-3. Run the same script after every change to the source.
+2. Run `./scripts/install.sh` after every change to the source.
 
 ## Known limits
 
@@ -138,6 +137,7 @@ Outside the Claude Code sandbox.
 ## Session log
 
 - 2026-11-29, session 1: Reviewed the Go v1 code and reproduced its main flaws. Owner answered D1 to D6 and ran the on-device checks. Built the Swift package (`5448fcc`), which fixes v1 findings S1 to S6, R1 to R7, B5 and B6; the same commit fixes a `.gitignore` line that hid `Sources/passpop/`. Deleted the release pipeline (`19fe2cd`) and Go v1 (`bdec0cd`). Added the Touch ID switch in the app's Settings (`5f5d3bf`) and `import`, `audit`, `export` (`614c1dc`). The owner then checked both on the device; all passed. Merged into `main` and tagged `v2.0.0` (which fixes B4: the version is written in one place); the push is the owner's. GitHub release `v1.0.0` deleted.
+- 2026-12-01, session 2: `scripts/install.sh` failed under the Command Line Tools (`no such module 'Testing'`) ; the owner switched `xcode-select` to Xcode.app and it passed. `v2.0.0` installed. No code change.
 
 ## Updating this file
 
