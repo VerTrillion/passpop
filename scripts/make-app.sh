@@ -7,8 +7,10 @@ cd "$(dirname "$0")/.."
 swift build -c release --product PasspopApp
 app=build/Passpop.app
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/PasspopApp" "$app/Contents/MacOS/Passpop"
+swiftc scripts/make-icon.swift -o build/make-icon
+build/make-icon "$app/Contents/Resources/AppIcon.icns"
 
 version="$(sed -n 's/.*static let version = "\(.*\)"/\1/p' Sources/passpop/CLI.swift)"
 [ -n "$version" ] || { echo "FAIL: no version found in Sources/passpop/CLI.swift"; exit 1; }
@@ -19,6 +21,7 @@ cat > "$app/Contents/Info.plist" <<EOF
 <plist version="1.0">
 <dict>
   <key>CFBundleExecutable</key><string>Passpop</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleIdentifier</key><string>io.github.vertrillion.passpop</string>
   <key>CFBundleName</key><string>Passpop</string>
   <key>CFBundlePackageType</key><string>APPL</string>
