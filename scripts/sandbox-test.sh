@@ -11,12 +11,24 @@ mkdir -p "$out"
 export CLANG_MODULE_CACHE_PATH="$out/module-cache"
 
 dev="$(xcode-select -p)"
-common=(-swift-version 6 -target "$(uname -m)-apple-macosx14.0" -parse-as-library)
+# -disable-sandbox: since Swift 6.4 the compiler runs its macro plugins in a sandbox of its own, which cannot
+# start inside the Claude Code sandbox; every macro (@Observable, @State, #expect) then fails to expand.
+common=(-swift-version 6 -target "$(uname -m)-apple-macosx14.0" -parse-as-library -disable-sandbox)
+# The Testing framework, its libraries and its macro plugin: Xcode.app's layout, else the Command Line Tools'.
+if [ -d "$dev/Platforms/MacOSX.platform" ]; then
+  frameworks="$dev/Platforms/MacOSX.platform/Developer/Library/Frameworks"
+  libraries="$dev/Platforms/MacOSX.platform/Developer/usr/lib"
+  plugins="$dev/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing"
+else
+  frameworks="$dev/Library/Developer/Frameworks"
+  libraries="$dev/Library/Developer/usr/lib"
+  plugins="$dev/usr/lib/swift/host/plugins/testing"
+fi
 testing=(
-  -F "$dev/Library/Developer/Frameworks"
-  -plugin-path "$dev/usr/lib/swift/host/plugins/testing"
-  -Xlinker -rpath -Xlinker "$dev/Library/Developer/Frameworks"
-  -Xlinker -rpath -Xlinker "$dev/Library/Developer/usr/lib"
+  -F "$frameworks"
+  -plugin-path "$plugins"
+  -Xlinker -rpath -Xlinker "$frameworks"
+  -Xlinker -rpath -Xlinker "$libraries"
 )
 
 swiftc "${common[@]}" -wmo -enable-testing -module-name PasspopCore \
