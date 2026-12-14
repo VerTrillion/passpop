@@ -24,6 +24,12 @@ expect "$("$passpop" ls)" $'aws (1)\n  root\ngithub (2)\n  me@example.com\n  wor
 expect "$("$passpop" get aws --print)" pw3
 expect "$("$passpop" get github me@example.com --print)" pw1
 
+# A group is a heading in `ls`; the account is still found by its service alone.
+"$passpop" group work aws
+expect "$("$passpop" ls)" $'github (2)\n  me@example.com\n  work@example.com\n[work]\n  aws (1)\n    root'
+expect "$("$passpop" get aws --print)" pw3
+"$passpop" ungroup aws
+
 echo pw4 | "$passpop" edit github me@example.com
 expect "$("$passpop" get github me@example.com --print)" pw4
 expect "$("$passpop" get github me@example.com --print --previous)" pw1

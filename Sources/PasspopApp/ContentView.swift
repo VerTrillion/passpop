@@ -82,36 +82,43 @@ struct LockedView: View {
     }
 }
 
+/// One row of the sidebar. A group belongs to the account, so the same service can be a row in several groups.
+struct ServiceID: Hashable {
+    var group: String?
+    var service: String
+}
+
 struct VaultView: View {
     @Environment(AppModel.self) private var model
-    @State private var selection: String?
+    @State private var selection: ServiceID?
     @State private var search = ""
     @State private var adding = false
 
-    private var groups: [(service: String, entries: [Entry])] {
-        let all = model.vault?.grouped ?? []
-        guard !search.isEmpty else { return all }
-        return all.filter { group in
-            group.service.localizedCaseInsensitiveContains(search)
-                || group.entries.contains { $0.account.localizedCaseInsensitiveContains(search) }
-        }
-    }
-
     var body: some View {
+        let sections = model.vault?.sections(matching: search) ?? []
+        let selected = sections.first { $0.group == selection?.group }?
+            .services.first { $0.service == selection?.service }
         NavigationSplitView {
-            List(groups, id: \.service, selection: $selection) { group in
-                Label(group.service, systemImage: "key")
-                    .badge(group.entries.count)
+            List(selection: $selection) {
+                ForEach(sections, id: \.group) { section in
+                    let rows = ForEach(section.services, id: \.service) { service in
+                        Label(service.service, systemImage: "key")
+                            .badge(service.entries.count)
+                            .tag(ServiceID(group: section.group, service: service.service))
+                    }
+                    // A sidebar section with a header can be collapsed. Accounts in no group stay on top, bare.
+                    if let group = section.group { Section(group) { rows } } else { rows }
+                }
             }
             .searchable(text: $search, placement: .sidebar, prompt: "Search")
             .navigationSplitViewColumnWidth(min: 180, ideal: 220)
         } detail: {
-            if let group = groups.first(where: { $0.service == selection }) {
-                List(group.entries) { entry in
-                    EntryRow(entry: entry)
+            if let selected {
+                List(selected.entries) { entry in
+                    EntryRow(entry: entry, selection: $selection)
                 }
-                .navigationTitle(group.service)
-            } else if groups.isEmpty {
+                .navigationTitle(selected.service)
+            } else if sections.isEmpty {
                 ContentUnavailableView(
                     "No accounts", systemImage: "key", description: Text("Add one with the + button."))
             } else {
@@ -133,7 +140,7 @@ struct VaultView: View {
             }
         }
         .sheet(isPresented: $adding) {
-            AddSheet(selection: $selection, service: selection ?? "")
+            AddSheet(selection: $selection, service: selection?.service ?? "", group: selection?.group ?? "")
         }
     }
 }
@@ -141,6 +148,7 @@ struct VaultView: View {
 struct EntryRow: View {
     @Environment(AppModel.self) private var model
     let entry: Entry
+    @Binding var selection: ServiceID?
     @State private var revealed = false
     @State private var editing = false
     @State private var confirmingDelete = false
@@ -161,8 +169,8 @@ struct EntryRow: View {
                 revealed.toggle()
             }
             .help(revealed ? "Hide the password" : "Show the password")
-            Button("Change Password", systemImage: "pencil") { editing = true }
-                .help("Change the password")
+            Button("Edit Account", systemImage: "pencil") { editing = true }
+                .help("Change the names, the group or the password")
             Button("Delete Account", systemImage: "trash", role: .destructive) { confirmingDelete = true }
                 .help("Delete this account")
         }
@@ -170,7 +178,9 @@ struct EntryRow: View {
         .buttonStyle(.borderless)
         .padding(.vertical, 4)
         .sheet(isPresented: $editing) {
-            EditSheet(entry: entry)
+            EditSheet(
+                entry: entry, selection: $selection,
+                service: entry.service, account: entry.account, group: entry.group ?? "")
         }
         .confirmationDialog("Delete \(entry.service) / \(entry.account)?", isPresented: $confirmingDelete) {
             Button("Delete", role: .destructive) {
@@ -187,16 +197,18 @@ struct EntryRow: View {
 struct AddSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @Binding var selection: String?
+    @Binding var selection: ServiceID?
     @State var service: String
+    @State var group: String
     @State private var account = ""
     @State private var password = ""
     @State private var error: String?
 
     var body: some View {
         Form {
-            TextField("Service", text: $service, prompt: Text("github"))
+            NameField(title: "Service", text: $service, prompt: "github", existing: model.vault?.services ?? [])
             TextField("Account", text: $account, prompt: Text("me@example.com"))
+            NameField(title: "Group", text: $group, prompt: "none", existing: model.vault?.groups ?? [])
             PasswordField(password: $password)
             if let error { Text(error).foregroundStyle(.red) }
         }
@@ -210,8 +222,10 @@ struct AddSheet: View {
                 Button("Add") {
                     do {
                         var added: Entry?
-                        try model.change { added = try $0.add(service: service, account: account, password: password) }
-                        selection = added?.service
+                        try model.change {
+                            added = try $0.add(service: service, account: account, password: password, group: group)
+                        }
+                        selection = added.map { ServiceID(group: $0.group, service: $0.service) }
                         dismiss()
                     } catch {
                         self.error = error.localizedDescription
@@ -227,12 +241,22 @@ struct EditSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let entry: Entry
+    @Binding var selection: ServiceID?
+    @State var service: String
+    @State var account: String
+    @State var group: String
     @State private var password = ""
     @State private var error: String?
 
+    private var unchanged: Bool {
+        password.isEmpty && service == entry.service && account == entry.account && group == (entry.group ?? "")
+    }
+
     var body: some View {
         Form {
-            LabeledContent("Account", value: "\(entry.service) / \(entry.account)")
+            NameField(title: "Service", text: $service, existing: model.vault?.services ?? [])
+            TextField("Account", text: $account)
+            NameField(title: "Group", text: $group, prompt: "none", existing: model.vault?.groups ?? [])
             PasswordField(password: $password)
             if let error { Text(error).foregroundStyle(.red) }
         }
@@ -245,13 +269,21 @@ struct EditSheet: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
                     do {
-                        try model.change { try $0.setPassword(password, for: entry.id) }
+                        // One write for everything. An empty password field means "keep the password".
+                        var saved = entry
+                        try model.change {
+                            saved = try $0.rename(id: entry.id, service: service, account: account)
+                            if !password.isEmpty { try $0.setPassword(password, for: entry.id) }
+                            saved.group = try $0.setGroup(group, for: entry.id)
+                        }
+                        // Follow the account to its new row, or the detail pane would go empty.
+                        selection = ServiceID(group: saved.group, service: saved.service)
                         dismiss()
                     } catch {
                         self.error = error.localizedDescription
                     }
                 }
-                .disabled(password.isEmpty)
+                .disabled(unchanged || service.isEmpty || account.isEmpty)
             }
         }
     }
@@ -294,6 +326,42 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 440)
+    }
+}
+
+/// A text field with a pull-down of the names already in the vault. Typing a name that is not listed makes a new one.
+struct NameField: View {
+    let title: String
+    @Binding var text: String
+    var prompt = ""
+    let existing: [String]
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack {
+                TextField(title, text: $text, prompt: Text(prompt))
+                    .labelsHidden()
+                    .multilineTextAlignment(.trailing)  // as the form aligns its plain text fields
+                    .focused($focused)
+                Menu("Existing \(title)s", systemImage: "chevron.up.chevron.down") {
+                    ForEach(existing, id: \.self) { name in
+                        Button(name) { text = name }
+                    }
+                    Divider()
+                    Button("New \(title)…") {
+                        text = ""
+                        focused = true
+                    }
+                }
+                .labelStyle(.iconOnly)
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .disabled(existing.isEmpty)
+                .help("Choose a \(title.lowercased()) that is already in the vault")
+            }
+        }
     }
 }
 

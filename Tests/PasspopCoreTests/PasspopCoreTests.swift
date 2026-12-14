@@ -211,6 +211,71 @@ func permissions(_ url: URL) throws -> Int {
         vault.remove(id: id)
         #expect(vault.entries.map(\.account) == ["b"])
     }
+
+    @Test func renameKeepsEverythingElseAndRefusesATakenName() throws {
+        var vault = Vault()
+        let id = try vault.add(service: "github", account: "me", password: "p1", group: "Work").id
+        try vault.setPassword("p2", for: id)
+        try vault.add(service: "GitLab", account: "me", password: "other")
+        try vault.add(service: "github", account: "second", password: "third")
+
+        // The names another account has are refused, and nothing changes.
+        #expect(throws: PasspopError.exists(service: "gitlab", account: "ME")) {
+            try vault.rename(id: id, service: "gitlab", account: "ME")
+        }
+        #expect(throws: PasspopError.self) { try vault.rename(id: id, service: " ", account: "me") }
+        #expect(throws: PasspopError.self) { try vault.rename(id: UUID(), service: "x", account: "y") }
+        #expect(try vault.find(service: "github", account: "me").id == id)
+
+        // Its own name may change in case only; a service that exists keeps its stored spelling.
+        #expect(try vault.rename(id: id, service: "GITLAB", account: " Me2 ").service == "GitLab")
+        let renamed = try vault.find(service: "gitlab", account: "me2")
+        #expect(renamed.id == id)
+        #expect(renamed.account == "Me2")
+        #expect(renamed.password == "p2")
+        #expect(renamed.previousPasswords == ["p1"])
+        #expect(renamed.group == "Work")
+        #expect(try vault.rename(id: id, service: "gitlab", account: "ME2").account == "ME2")
+        #expect(vault.entries.count == 3)
+    }
+
+    @Test func aGroupHoldsAccountsOfSeveralServices() throws {
+        var vault = Vault()
+        try vault.add(service: "google", account: "work@example.com", password: "1", group: " Aican ")
+        try vault.add(service: "google", account: "me@example.com", password: "2")
+        let odoo = try vault.add(service: "odoo", account: "admin", password: "3").id
+        #expect(try vault.setGroup("AICAN", for: odoo) == "Aican")  // the spelling already stored
+
+        // The group is the account's, so "google" is listed both outside every group and inside one.
+        let sections = vault.sections()
+        #expect(sections.map(\.group) == [nil, "Aican"])
+        #expect(sections[0].services.map(\.service) == ["google"])
+        #expect(sections[1].services.map(\.service) == ["google", "odoo"])
+        #expect(sections[1].services[0].entries.map(\.account) == ["work@example.com"])
+        #expect(vault.services == ["google", "odoo"])  // once, though "google" is in two sections
+        #expect(vault.groups == ["Aican"])
+        // Lookup does not involve the group.
+        #expect(try vault.find(service: "google", account: "work@example.com").group == "Aican")
+
+        #expect(vault.sections(matching: "aic").flatMap(\.services).map(\.service) == ["google", "odoo"])
+        #expect(vault.sections(matching: "ADMIN").flatMap(\.services).map(\.service) == ["odoo"])
+        #expect(vault.sections(matching: "me@").map(\.group) == [nil])
+        #expect(vault.sections(matching: "nothing").isEmpty)
+
+        #expect(try vault.setGroup("  ", for: odoo) == nil)
+        #expect(vault.sections().map { $0.services.map(\.service) } == [["google", "odoo"], ["google"]])
+        #expect(throws: PasspopError.self) { try vault.setGroup("x", for: UUID()) }
+    }
+
+    @Test func aVaultWithoutGroupsKeepsTheOldShape() throws {
+        var vault = Vault()
+        try vault.add(service: "s", account: "a", password: "p")
+        // No key is written for an account in no group, and a missing key reads as no group,
+        // so the file format needs no new version.
+        let json = try JSONEncoder().encode(vault)
+        #expect(!String(decoding: json, as: UTF8.self).contains("group"))
+        #expect(try JSONDecoder().decode(Vault.self, from: json).entries.map(\.group) == [nil])
+    }
 }
 
 @Suite struct TransferTests {
@@ -245,9 +310,11 @@ func permissions(_ url: URL) throws -> Int {
         var bitwarden = Vault()
         _ = try bitwarden.importCSV(
             "\u{FEFF}folder,name,login_uri,login_username,login_password\n"
-                + ",Mail,,me, p w \n,Shop,\"https://shop.example.com,https://pay.example.com\",me,p\n")
+                + ",Mail,,me, p w \nWork,Shop,\"https://shop.example.com,https://pay.example.com\",me,p\n")
         #expect(try bitwarden.find(service: "Mail", account: "me").password == " p w ")
+        #expect(try bitwarden.find(service: "Mail", account: "me").group == nil)
         #expect(try bitwarden.find(service: "shop.example.com").password == "p")
+        #expect(try bitwarden.find(service: "shop.example.com").group == "Work")
 
         var firefox = Vault()
         _ = try firefox.importCSV("url,username,password\nhttps://accounts.example.com,me,p\n")
@@ -261,10 +328,11 @@ func permissions(_ url: URL) throws -> Int {
     @Test func exportReadsBackAsTheSameAccounts() throws {
         var vault = Vault()
         try vault.add(service: "My \"bank\", local", account: "me", password: "a\"b,c")
-        try vault.add(service: "github", account: "me", password: "p2")
+        try vault.add(service: "github", account: "me", password: "p2", group: "Work, \"dev\"")
 
         var copy = Vault()
         #expect(try copy.importCSV(vault.csv).added == 2)
+        #expect(copy.grouped.flatMap(\.entries).map(\.group) == ["Work, \"dev\"", nil])
         #expect(copy.grouped.flatMap(\.entries).map(\.password) == vault.grouped.flatMap(\.entries).map(\.password))
         #expect(try copy.find(service: "My \"bank\", local").password == "a\"b,c")
     }

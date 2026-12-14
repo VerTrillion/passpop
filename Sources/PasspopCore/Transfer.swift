@@ -60,9 +60,9 @@ extension Vault {
     /// Adds the logins of a CSV exported by a browser or another password manager. Columns are found by
     /// their header, so files from Chrome, Safari, Firefox, Bitwarden and 1Password all work.
     ///
-    /// The service is the site's host, so every account of one site lands in one group; the name column
-    /// is used only when a row has no URL. Notes and one-time-code secrets are not imported.
-    /// Nothing already in the vault is changed.
+    /// The service is the site's host, so every account of one site lands in one service; the name column
+    /// is used only when a row has no URL. A `group` or `folder` column becomes the account's group.
+    /// Notes and one-time-code secrets are not imported. Nothing already in the vault is changed.
     public mutating func importCSV(_ text: String) throws -> ImportResult {
         let rows = CSV.parse(text)
         // Letters only, so "login_username" and a byte-order mark before the first header both match.
@@ -71,6 +71,7 @@ extension Vault {
         let url = column("url", "loginuri")
         let name = column("name", "title")
         let username = column("username", "loginusername")
+        let group = column("group", "folder")
         guard let password = column("password", "loginpassword"), url != nil || name != nil else {
             throw PasspopError.invalid("this CSV needs a header row with a password column and a url or name column.")
         }
@@ -94,7 +95,7 @@ extension Vault {
             if contains(service: service, account: account) {
                 result.skipped.append("\(service) / \(account)")
             } else {
-                try add(service: service, account: account, password: secret)
+                try add(service: service, account: account, password: secret, group: trimmed(group))
                 result.added += 1
             }
         }
@@ -102,11 +103,12 @@ extension Vault {
     }
 
     /// Every login as CSV, in Chrome's column order, so browsers and other managers can read it.
+    /// The group comes last, where a reader that does not know the column ignores it.
     public var csv: String {
         let lines = grouped.flatMap(\.entries).map { entry in
-            [entry.service, "", entry.account, entry.password].map(CSV.quote).joined(separator: ",")
+            [entry.service, "", entry.account, entry.password, entry.group ?? ""].map(CSV.quote).joined(separator: ",")
         }
-        return (["name,url,username,password"] + lines).joined(separator: "\n") + "\n"
+        return (["name,url,username,password,group"] + lines).joined(separator: "\n") + "\n"
     }
 
     /// "https://www.github.com/login" gives "github.com". Empty when the text is not a URL with a host.

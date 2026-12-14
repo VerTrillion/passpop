@@ -10,12 +10,15 @@ enum CLI {
         usage: passpop <command>
 
           init [--no-touch-id]                       create the vault and show the recovery key
-          add <service> <account> [--generate[=N]]   add an account; asks for the password
+          add <service> <account> [--generate[=N]] [--group=<name>]
+                                                     add an account; asks for the password
           get <service> [account] [--print] [--previous]
                                                      copy a password to the clipboard
-          ls                                         list services and their accounts
+          ls                                         list groups, services and their accounts
           edit <service> [account] [--generate[=N]]  change a password
           rm <service> [account]                     delete an account
+          group <name> <service> [account]           put an account in a group
+          ungroup <service> [account]                take an account out of its group
           touchid on|off                             ask for Touch ID on every command, or never
           recover [--no-touch-id]                    open the vault with the recovery key on a new or wiped Mac
           import <file.csv>                          add the logins exported by a browser or another manager
@@ -58,7 +61,9 @@ enum CLI {
             print("Vault created at \(store.file.path).")
 
         case "add":
-            try check(names, count: 2...2, flags, allowed: ["--generate"])
+            try check(names, count: 2...2, flags, allowed: ["--generate", "--group"])
+            let group = flags.first { $0.hasPrefix("--group") }.map { String($0.dropFirst("--group=".count)) }
+            guard group != "" else { throw PasspopError.invalid("--group takes a name, like --group=work.") }
             let key = try store.unlock()
             // Checked before asking for a password, so a duplicate fails early.
             guard !(try store.read(key: key).contains(service: names[0], account: names[1])) else {
@@ -67,9 +72,9 @@ enum CLI {
             let generated = try generatedPassword(flags)
             let password = try generated ?? Terminal.newPassword()
             let entry = try store.update(key: key) {
-                try $0.add(service: names[0], account: names[1], password: password)
+                try $0.add(service: names[0], account: names[1], password: password, group: group)
             }
-            print("Added \(entry.service) / \(entry.account).")
+            print("Added \(entry.service) / \(entry.account)\(entry.group.map { " to \($0)" } ?? "").")
             if generated != nil { try copy(password, what: "The generated password") }
 
         case "get":
@@ -91,11 +96,16 @@ enum CLI {
 
         case "ls":
             try check(names, count: 0...0, flags, allowed: [])
-            let groups = try store.read(key: try store.unlock()).grouped
-            if groups.isEmpty { print("No accounts yet. Add one with `passpop add <service> <account>`.") }
-            for group in groups {
-                print("\(group.service) (\(group.entries.count))")
-                for entry in group.entries { print("  \(entry.account)") }
+            let sections = try store.read(key: try store.unlock()).sections()
+            if sections.isEmpty { print("No accounts yet. Add one with `passpop add <service> <account>`.") }
+            for section in sections {
+                // A group is a bracketed heading with its services indented; the rest prints as before groups.
+                let indent = section.group == nil ? "" : "  "
+                if let group = section.group { print("[\(group)]") }
+                for service in section.services {
+                    print("\(indent)\(service.service) (\(service.entries.count))")
+                    for entry in service.entries { print("\(indent)  \(entry.account)") }
+                }
             }
 
         case "edit":
@@ -117,6 +127,15 @@ enum CLI {
             }
             try store.update(key: key) { $0.remove(id: entry.id) }
             print("Deleted \(entry.service) / \(entry.account).")
+
+        case "group", "ungroup":
+            // `group` takes the group's name first; what follows names the account, as in every other command.
+            let target = Array(names.dropFirst(command == "group" ? 1 : 0))
+            try check(target, count: 1...2, flags, allowed: [])
+            let key = try store.unlock()
+            let entry = try store.read(key: key).find(service: target[0], account: target.dropFirst().first)
+            let group = try store.update(key: key) { try $0.setGroup(command == "group" ? names[0] : nil, for: entry.id) }
+            print("\(entry.service) / \(entry.account) is now in \(group ?? "no group").")
 
         case "touchid":
             try check(names, count: 1...1, flags, allowed: [])

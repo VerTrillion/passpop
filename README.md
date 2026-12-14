@@ -39,10 +39,12 @@ passpop add github me@example.com     # asks for the password, hidden
 passpop add aws root --generate       # makes a 20-character password and copies it
 passpop get github                    # the password is on the clipboard for 30 seconds
 passpop get github work@example.com   # name the account when a service has several
-passpop ls                            # services and their accounts
+passpop ls                            # groups, services and their accounts
 passpop edit github                   # change the password
 passpop get github --previous         # the password before the last change
 passpop rm github
+passpop group work github             # list the account under the group "work"
+passpop ungroup github                # take it out of its group
 passpop import logins.csv             # logins exported by a browser or another manager
 passpop audit                         # reused and short passwords, by account name
 passpop export > logins.csv           # every login as plain CSV, to move elsewhere
@@ -50,13 +52,13 @@ passpop export > logins.csv           # every login as plain CSV, to move elsewh
 
 More:
 
-- `import` reads the CSV that Chrome, Safari, Firefox, Bitwarden and 1Password export. It groups accounts by site and takes the user name and the password; notes and one-time-code secrets are left out. It never changes an account already in the vault. Delete the CSV afterwards: it holds every password in plain text.
-
+- `import` reads the CSV that Chrome, Safari, Firefox, Bitwarden and 1Password export. It puts the accounts of one site in one service and takes the user name and the password; a `group` or `folder` column becomes the group; notes and one-time-code secrets are left out. It never changes an account already in the vault. Delete the CSV afterwards: it holds every password in plain text.
+- A group is a label on one account, to keep the accounts of one employer or project together. `add --group=work` sets it for a new account. One service can have accounts in several groups, and `get` finds an account by its service and account name as before, whatever its group.
 - `--generate=32` sets the length.
 - `get --print` writes the password to the terminal instead of the clipboard.
 - `passpop touchid off` stops the Touch ID prompt; `passpop touchid on` brings it back. The app has the same switch in Settings. With it off, any program running as you can read the vault.
 
-The app shows each service with its number of accounts and can add, change, copy, reveal and delete. It unlocks once per session and locks on sleep, screen lock, or two minutes in the background.
+The app shows each service with its number of accounts, under its group, and can add, rename, change, move to a group, copy, reveal and delete. Where it asks for a service or a group, a menu beside the field lists the ones already in the vault. It unlocks once per session and locks on sleep, screen lock, or two minutes in the background.
 
 ## Backup and recovery
 
