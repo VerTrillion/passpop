@@ -4,7 +4,7 @@ import PasspopCore
 @main
 enum CLI {
     /// The one place the version is written; `scripts/make-app.sh` reads it from this line.
-    static let version = "2.1.0"
+    static let version = "2.2.0"
 
     static let usage = """
         usage: passpop <command>

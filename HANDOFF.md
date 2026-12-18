@@ -2,7 +2,7 @@
 
 State of the project between sessions. Read it before planning or changing anything. Update it before the session ends (rules at the bottom).
 
-Last updated: 2026-12-14 (session 4)
+Last updated: 2026-12-18 (session 5)
 
 ## Premise
 
@@ -14,17 +14,17 @@ Daily use must need no typing: `passpop get <name>` and nothing more, unless it 
 
 ## Current state
 
-`main` is tagged `v2.1.0` and pushed. The owner pushes `main` and tags: a policy on this Mac blocks the assistant from pushing `main`. Check `git status -sb` for commits not yet pushed.
+`main` is tagged `v2.2.0`; the push of `main` and the tag is the owner's. The owner pushes `main` and tags: a policy on this Mac blocks the assistant from pushing `main`. Check `git status -sb` for commits not yet pushed.
 
 - **One Swift package, no dependencies, three targets:**
   - `PasspopCore`: vault model, file format v2, device and recovery slots, safe writes, clipboard, password generator, CSV import and export, audit.
   - `passpop`, the CLI: `init`, `add`, `get`, `ls`, `edit`, `rm`, `group`, `ungroup`, `touchid on|off`, `recover`, `import`, `audit`, `export`.
-  - `PasspopApp`, the SwiftUI app: unlock, services with account counts under their groups, search, add, rename, change password or group (the Service and Group fields have a menu of the names in use), delete, copy, reveal, auto-lock, and a Settings window with the Touch ID switch.
+  - `PasspopApp`, the SwiftUI app: unlock, services with account counts under their groups, search, add, rename, change password or group (the Service and Group fields have a menu of the names in use), delete, copy of the account or the password, reveal, auto-lock, and a Settings window with the Touch ID switch.
 - **Verified in the sandbox:** 28 tests pass and all three targets compile without warnings (`scripts/sandbox-test.sh`). The CLI's error paths behave, those of `group`, `ungroup` and `add --group` included.
 - **Verified by the owner on this Mac, 2026-11-29:** the M0 spike in both modes; `swift build` in debug and release; `scripts/e2e.sh`, including `import`, `audit` and `export` (`OK: end-to-end passed`); `init`, `add`, `get` and `rm` on the real vault; `scripts/make-app.sh`. On 2026-12-01: `scripts/install.sh`, so `swift test` under SwiftPM (25 tests pass) and the release install. The owner reported that the Touch ID prompt, the 30-second clipboard clear, the app, and the Touch ID switch in Settings (off and on) work as they should. The real vault was made by the debug binary and now opens from the installed release binary, so the device slot does not depend on the binary.
 - **Seen in the owner's screenshot of the app, 2026-12-14:** a group as a sidebar section with its service under it, and the Group field in the edit sheet. After renaming and the name menus were added, the owner said the app is fine as it is; which of the items below were tried was not said.
 - **Verified by the owner on this Mac, 2026-12-14:** `scripts/e2e.sh` with its `group` lines and `scripts/install.sh` (so `swift test` under SwiftPM with Swift 6.4.2) both passed. After the release the owner rebuilt the CLI and the app as `2.1.0`, and reported that sidebar sections collapse and the app icon shows in the Dock.
-- **Not verified:** the Group field in the add sheet; renaming in the edit sheet (the Service and Account fields, the refusal of a taken name, the sidebar following the account); the menu beside the Service and Group fields (that it lists the names, that "New …" empties and focuses the field, and that the rows line up with the others). The owner said the app is fine and will report problems. Also the version line that `scripts/make-app.sh` now reads from the CLI source; and `import` with a real export file (the tests and `e2e.sh` use hand-written ones).
+- **Not verified:** the account row of 2.2.0 (copy buttons beside each field; the notice names the field copied). Built in the sandbox only. Also the Group field in the add sheet; renaming in the edit sheet (the Service and Account fields, the refusal of a taken name, the sidebar following the account); the menu beside the Service and Group fields (that it lists the names, that "New …" empties and focuses the field, and that the rows line up with the others). The owner said the app is fine and will report problems. Also the version line that `scripts/make-app.sh` now reads from the CLI source; and `import` with a real export file (the tests and `e2e.sh` use hand-written ones).
 - This Mac holds a real vault in `~/.passpop/`, with Touch ID on. The owner keeps real accounts in it (seen in the owner's screenshot of the app, 2026-12-14). FileVault is on. The app and the CLI at `~/.local/bin/passpop` were rebuilt with groups on 2026-12-14.
 - Go v1 and the release pipeline are deleted. The last Go commit is `78a40c0`.
 - Toolchains on this Mac: Swift 6.4.2, Xcode.app, macOS 26.6, Apple Silicon. `xcode-select` points to Xcode.app; under the Command Line Tools `swift test` fails with `no such module 'Testing'`.
@@ -100,6 +100,7 @@ None.
 - **M4. GUI.** Done. The owner used the app and its Settings window and reported both work.
 - **M5. Keeping data safe.** Done in the CLI: `import`, `audit`, `export`, checked on the device by `scripts/e2e.sh`. Released as tag `v2.0.0`.
 - **2.1.0.** Groups, renaming, name menus and the app icon. Released as tag `v2.1.0` on 2026-12-14.
+- **2.2.0.** Copy the account name in the app. Tagged `v2.2.0` on 2026-12-18.
 - **Later, owner's call.** Import and audit in the app, TOTP codes (puts the second factor beside the password), menu bar quick access.
 
 ## In progress
@@ -110,7 +111,7 @@ Nothing. The next steps are the owner's.
 
 Outside the Claude Code sandbox.
 
-1. `git push origin main` for this HANDOFF update.
+1. `git push origin main` and `git push origin v2.2.0`.
 2. Run `./scripts/install.sh` and `./scripts/make-app.sh` after every change to the source.
 3. Keep a copy of `~/.passpop/vault` off this Mac, and the recovery key with it in mind: restoring needs both.
 
@@ -145,6 +146,7 @@ Outside the Claude Code sandbox.
 - 2026-11-29: These notes are in English to match the README. Assistant's choice; switch if the owner prefers Thai.
 - 2026-12-14: The owner asked for a group above the service, to keep one employer's accounts together, and approved the assistant's proposal: one level, an optional label on the account, the key unchanged, no new format version. Nested folders and tags were turned down as more than one person's vault needs.
 - 2026-12-14: The owner approved renaming an account in the app's edit sheet. A CLI command was left out: the request came from the app.
+- 2026-12-18: The owner asked for a button to copy the account name and left the design to the assistant, with leave to merge. Chosen: each field gets its buttons beside it (account: copy; password: copy, show), and the row's right edge keeps only edit and delete. Reason: a copy button beside its field says what it copies; two identical icons together at the right edge would not. The account goes through the same concealed, 30-second clipboard as the password: simpler, and harmless. No CLI change.
 - 2026-12-14: The owner asked for a dropdown of existing services and groups with a "create new" entry, or a better idea. Approved: the text field stays and gets a menu beside it, because a new service is the common case when adding and typing it must take no extra step. Completion while typing and `NSComboBox` were put off.
 
 ## Session log
@@ -153,6 +155,8 @@ Outside the Claude Code sandbox.
 - 2026-12-01, session 2: `scripts/install.sh` failed under the Command Line Tools (`no such module 'Testing'`) ; the owner switched `xcode-select` to Xcode.app and it passed. `v2.0.0` installed. No code change.
 - 2026-12-09, session 3: Added an app icon, a white keyhole on a violet tile. `scripts/make-icon.swift` draws it with CoreGraphics and writes the `.icns` itself; `scripts/make-app.sh` builds it into the bundle.
 - 2026-12-14, session 4: Added groups: `Entry.group`, `Vault.sections` and `setGroup` in the core, `group`, `ungroup`, `add --group` and a grouped `ls` in the CLI, sidebar sections and a Group field in the app, a `group` column in CSV. Added renaming: `Vault.rename`, and Service and Account fields in the app's edit sheet, after which the sidebar follows the account. Added `NameField`, a text field with a menu of the names in use, for Service and Group in both sheets. Repaired `scripts/sandbox-test.sh`, which had stopped working: it now finds `Testing` under Xcode.app and passes `-disable-sandbox`, because Swift 6.4 runs macro plugins in a sandbox that cannot start inside the Claude Code one. Committed on the branch `groups-and-rename` and pushed. The owner ran `scripts/e2e.sh` and `scripts/install.sh`; both passed. Version raised to `2.1.0` (minor: new features, same file format); the owner merged, tagged `v2.1.0`, pushed and reinstalled both binaries.
+
+- 2026-12-18, session 5: Added a copy button for the account name in the app and moved the password's copy and show buttons beside the password. `AppModel.copy` takes the field's name for its notice. Version `2.2.0`; merged into `main` and tagged locally.
 
 ## Updating this file
 

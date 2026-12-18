@@ -99,11 +99,12 @@ final class AppModel {
         usesTouchID = on
     }
 
-    func copy(_ secret: String) {
+    /// `what` names the field in the notice, so the owner sees which one went to the clipboard.
+    func copy(_ secret: String, what: String) {
         do {
             let changeCount = try SecretClipboard.write(secret)
             copiedChangeCount = changeCount
-            message = "Copied. The clipboard clears in \(SecretClipboard.clearAfter) seconds."
+            message = "Copied the \(what). The clipboard clears in \(SecretClipboard.clearAfter) seconds."
             Task {
                 try? await Task.sleep(for: .seconds(SecretClipboard.clearAfter))
                 if copiedChangeCount == changeCount { clearClipboard() }
