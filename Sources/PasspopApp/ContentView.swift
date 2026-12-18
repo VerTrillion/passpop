@@ -154,21 +154,29 @@ struct EntryRow: View {
     @State private var confirmingDelete = false
 
     var body: some View {
+        // Each field's buttons sit beside it, so it is clear what a copy button copies.
+        // The right edge keeps the actions on the whole account.
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(entry.account)
-                Text(revealed ? entry.password : String(repeating: "•", count: 10))
-                    .font(.system(.callout, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
+                HStack(spacing: 6) {
+                    Text(entry.account)
+                    Button("Copy Account", systemImage: "doc.on.doc") { model.copy(entry.account, what: "account") }
+                        .help("Copy the account name")
+                }
+                HStack(spacing: 6) {
+                    Text(revealed ? entry.password : String(repeating: "•", count: 10))
+                        .font(.system(.callout, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                    Button("Copy Password", systemImage: "doc.on.doc") { model.copy(entry.password, what: "password") }
+                        .help("Copy the password")
+                    Button(revealed ? "Hide Password" : "Show Password", systemImage: revealed ? "eye.slash" : "eye") {
+                        revealed.toggle()
+                    }
+                    .help(revealed ? "Hide the password" : "Show the password")
+                }
             }
             Spacer()
-            Button("Copy Password", systemImage: "doc.on.doc") { model.copy(entry.password) }
-                .help("Copy the password")
-            Button(revealed ? "Hide Password" : "Show Password", systemImage: revealed ? "eye.slash" : "eye") {
-                revealed.toggle()
-            }
-            .help(revealed ? "Hide the password" : "Show the password")
             Button("Edit Account", systemImage: "pencil") { editing = true }
                 .help("Change the names, the group or the password")
             Button("Delete Account", systemImage: "trash", role: .destructive) { confirmingDelete = true }
